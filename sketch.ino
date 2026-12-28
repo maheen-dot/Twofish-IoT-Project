@@ -240,6 +240,71 @@ void benchmarkKeySizes()
   Serial.println("\n==============================");
 }
 
+void benchmarkKeySetup()
+{
+  const int keySizes[] = {16, 24, 32};
+
+  int cipher_id = find_cipher("twofish");
+
+  if (cipher_id == -1) {
+    Serial.println("Twofish cipher not found!");
+    return;
+  }
+
+  unsigned char testIV[16];
+
+  for (int i = 0; i < 16; i++) {
+    testIV[i] = i;
+  }
+
+  unsigned char testKey[32];
+
+  Serial.println("\n===== KEY SETUP BENCHMARK =====");
+
+  for (int keyIndex = 0; keyIndex < 3; keyIndex++) {
+
+    int keyLength = keySizes[keyIndex];
+
+    for (int i = 0; i < keyLength; i++) {
+      testKey[i] = i + 1;
+    }
+
+    symmetric_CTR setupCtr;
+
+    unsigned long startTime = micros();
+
+    int result = ctr_start(
+      cipher_id,
+      testIV,
+      testKey,
+      keyLength,
+      0,
+      CTR_COUNTER_BIG_ENDIAN,
+      &setupCtr
+    );
+
+    unsigned long setupTime = micros() - startTime;
+
+    if (result != CRYPT_OK) {
+      Serial.println("Key setup failed!");
+      return;
+    }
+
+    Serial.print("\nKey size: ");
+    Serial.print(keyLength * 8);
+    Serial.println(" bits");
+
+    Serial.print("Key setup time: ");
+    Serial.print(setupTime);
+    Serial.println(" microseconds");
+
+    ctr_done(&setupCtr);
+  }
+
+  Serial.println("==============================");
+}
+
+
 void measureStackUsage()
 {
   UBaseType_t remainingStack = uxTaskGetStackHighWaterMark(NULL);
@@ -333,6 +398,7 @@ Serial.println();
 
   benchmarkMessageSizes();
   benchmarkKeySizes();
+  benchmarkKeySetup();
 
   Serial.printf("Free heap after Twofish initialization: %u bytes\n",
                 ESP.getFreeHeap());
